@@ -1,0 +1,2 @@
+vendor_name,category,product_name,unit_price,quantity,tax_rate,shipping_cost,reported_total,delivery_days,warranty_years,ram_gb
+NetPulse Infrastructure,Networking,Cisco Catalyst 9200L-48P,145000,4,0.18,2500,686900,8,3,48

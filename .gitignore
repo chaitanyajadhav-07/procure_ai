@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+
+# Environment & Secrets
+.env
+.env.local
+
+# Database & Generated Runtime Files
+data/procureai.db
+data/procureai.db-*
+data/quotations/UP-*
+*.sqlite
+*.sqlite3
+reports/*.pdf
+.trueforge/
+ProcureAI-submission.zip
+
+# Node & Frontend
+node_modules/
+frontend/dist/
+frontend/.vite/
+*.log
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
