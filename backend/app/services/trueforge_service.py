@@ -199,6 +199,8 @@ def _create_pending_approval_from_trueforge(
     tool_name: str,
     tool_args: dict[str, Any],
 ) -> Approval:
+    db.expire_all()
+    db.refresh(pr)
     idem_key = f"{session_id}:{turn_id}:{tool_call_id}"
     existing = db.query(Approval).filter(Approval.idempotency_key == idem_key).first()
     if existing is not None:

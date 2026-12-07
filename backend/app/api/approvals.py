@@ -60,7 +60,10 @@ def prepare_manual_approval(
 
     existing = db.query(Approval).filter(Approval.request_id == pr.id, Approval.status == "pending").first()
     if existing:
-        return _approval_to_out(existing, db)
+        if existing.evaluation_version == pr.evaluation_version:
+            return _approval_to_out(existing, db)
+        existing.status = "superseded"
+        db.flush()
 
     q = db.query(Evaluation).filter(Evaluation.request_id == pr.id, Evaluation.is_eligible.is_(True))
     if vendor_id is not None:
