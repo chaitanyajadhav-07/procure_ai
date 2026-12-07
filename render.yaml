@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: procure-ai
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: OUTBOUND_URL_ALLOWED_HOSTS
+        value: '["127.0.0.1","localhost"]'
+      - key: MCP_SERVER_HOST
+        value: 127.0.0.1
+      - key: MCP_SERVER_PORT
+        value: "8001"
+      - key: MCP_SERVER_URL
+        value: http://127.0.0.1:8001/mcp
+      - key: TRUEFORGE_BASE_URL
+        value: http://localhost:8790
