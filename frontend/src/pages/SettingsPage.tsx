@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Server, ShieldCheck, XCircle } from 'lucide-react';
 import { api } from '../services/api';
 import { useAuth } from '../hooks/useAuth';
+import { UserManagement } from '../components/UserManagement';
 
 export const SettingsPage: React.FC = () => {
   const { user } = useAuth();
@@ -175,6 +176,8 @@ export const SettingsPage: React.FC = () => {
           </button>
         </form>
       )}
+
+      {user?.role === 'Admin' && <UserManagement currentUserId={user.id} />}
     </div>
   );
 };

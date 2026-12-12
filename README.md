@@ -104,19 +104,30 @@ Open `http://localhost:5173`.
 
 ---
 
-## Demo Credentials
+## Accounts & Demo Credentials
+
+Public sign-up creates **read-only Viewer** accounts only. An Admin promotes users to *Procurement Officer* / *Admin* in **Settings → User & Role Management** (or `PATCH /api/auth/users/{id}/role`).
+
+**Local development** (`APP_ENV=development`, the default) seeds three synthetic accounts:
+
 | Role | Email | Password | Capabilities |
 |---|---|---|---|
-| **Admin** | `admin@procureai.demo` | `Admin@123` | Full access including TrueForge Settings & Approvals |
-| **Procurement Officer** | `officer@procureai.demo` | `Officer@123` | Create requests, run agents, upload quotations, approve/reject POs |
-| **Viewer** | `viewer@procureai.demo` | `Viewer@123` | Read-only audit access (blocked from approvals & mutations) |
+| **Admin** | `admin@procureai.demo` | `Admin@123` | Full access: TrueForge settings, user/role management, approvals |
+| **Procurement Officer** | `officer@procureai.demo` | `Officer@123` | Create requests, run agents, upload quotations, approve/reject (not their own requests when separation of duties is on) |
+| **Viewer** | `viewer@procureai.demo` | `Viewer@123` | Read-only audit access |
+
+**Production** (`APP_ENV=production`) creates **no** demo accounts by default. To get demo logins on a deployed instance set `ALLOW_DEMO_USERS=true` *and* `DEMO_ADMIN_PASSWORD`, `DEMO_OFFICER_PASSWORD`, `DEMO_VIEWER_PASSWORD`; the app refuses to start otherwise. The Render Blueprint generates these passwords for you: read them in the Render dashboard under *Environment*. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ---
 
 ## Running Automated Tests
 ```bash
-# Run full suite (RBAC/API/Scoring, Security/MCP/13-point PO, Real TrueForge v0.188.0 Sub-Agents & Approval Gate)
+# Backend: 32 tests (RBAC/API/scoring, access-control hardening, MCP/13-point PO guard,
+# real TrueForge v0.188.0 sub-agents & approval gate). Uses an isolated temp database.
 python -m pytest backend/tests -v
+
+# Frontend: type-check + production build, then component tests
+cd frontend && npm ci && npm run build && npm test
 
 # Frontend TypeScript & Vite production build
 cd frontend && npm run build

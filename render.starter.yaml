@@ -1,0 +1,61 @@
+# Render Blueprint — persistent deployment (recommended for judging / real demos).
+#
+# A persistent disk requires a paid instance type (Starter or above). SQLite, uploaded
+# quotations, generated PDF reports and the TrueForge session DB all live on /var/data, so
+# approvals, POs and audit logs survive restarts and redeploys.
+#
+# For a zero-cost throwaway demo use render.free.yaml instead (state is rebuilt on each boot).
+services:
+  - type: web
+    name: procure-ai
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    disk:
+      name: procureai-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: MCP_AUTH_TOKEN
+        generateValue: true
+      # ---- persistence (all on the mounted disk)
+      - key: DATABASE_URL
+        value: sqlite:////var/data/procureai.db
+      - key: UPLOAD_DIR
+        value: /var/data/quotations
+      - key: REPORTS_DIR
+        value: /var/data/reports
+      - key: TRUEFORGE_SQLITE_PATH
+        value: /var/data/trueforge.db
+      # ---- access policy
+      - key: ALLOW_DEMO_USERS          # judges need accounts; passwords are generated, never defaults
+        value: "true"
+      - key: DEMO_ADMIN_PASSWORD
+        generateValue: true
+      - key: DEMO_OFFICER_PASSWORD
+        generateValue: true
+      - key: DEMO_VIEWER_PASSWORD
+        generateValue: true
+      - key: ENFORCE_SEPARATION_OF_DUTIES
+        value: "true"
+      # ---- model provider (set in the Render dashboard; never commit keys)
+      - key: TRUEFORGE_MODEL_PROVIDER
+        value: google-gemini
+      - key: TRUEFORGE_MODEL_API_KEY
+        sync: false
+      # ---- internal services (loopback only)
+      - key: OUTBOUND_URL_ALLOWED_HOSTS
+        value: '["127.0.0.1","localhost"]'
+      - key: MCP_SERVER_HOST
+        value: 127.0.0.1
+      - key: MCP_SERVER_PORT
+        value: "8001"
+      - key: MCP_SERVER_URL
+        value: http://127.0.0.1:8001/mcp
+      - key: TRUEFORGE_BASE_URL
+        value: http://localhost:8790

@@ -5,10 +5,9 @@ import { useAuth } from '../hooks/useAuth';
 export const LoginPage: React.FC = () => {
   const { login, register } = useAuth();
   const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [email, setEmail] = useState('officer@procureai.demo');
-  const [password, setPassword] = useState('Officer@123');
+  const [email, setEmail] = useState(import.meta.env.DEV ? 'officer@procureai.demo' : '');
+  const [password, setPassword] = useState(import.meta.env.DEV ? 'Officer@123' : '');
   const [fullName, setFullName] = useState('');
-  const [role, setRole] = useState('Procurement Officer');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -20,7 +19,7 @@ export const LoginPage: React.FC = () => {
       if (mode === 'login') {
         await login(email, password);
       } else {
-        await register(email, fullName, password, role);
+        await register(email, fullName, password);
       }
     } catch (err: any) {
       setError(err?.response?.data?.detail || 'Authentication failed');
@@ -89,18 +88,10 @@ export const LoginPage: React.FC = () => {
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Role</label>
-                <select
-                  value={role}
-                  onChange={(e) => setRole(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="Procurement Officer">Procurement Officer</option>
-                  <option value="Admin">Admin</option>
-                  <option value="Viewer">Viewer</option>
-                </select>
-              </div>
+              <p className="text-[11px] text-slate-500">
+                New accounts are created as <strong>Viewer</strong> (read-only). An Admin can grant the Procurement Officer role.
+                Passwords need 8+ characters with a letter and a digit.
+              </p>
             </>
           )}
 
@@ -135,32 +126,38 @@ export const LoginPage: React.FC = () => {
           </button>
         </form>
 
-        <div className="mt-6 pt-5 border-t border-slate-200">
-          <div className="text-xs font-medium text-slate-500 mb-2">Demo Accounts (Synthetic Environment):</div>
-          <div className="grid grid-cols-3 gap-2">
-            <button
-              type="button"
-              onClick={() => quickFill('admin@procureai.demo', 'Admin@123')}
-              className="px-2 py-1.5 text-xs bg-slate-100 hover:bg-slate-200 rounded-md text-slate-700 font-medium"
-            >
-              Admin
-            </button>
-            <button
-              type="button"
-              onClick={() => quickFill('officer@procureai.demo', 'Officer@123')}
-              className="px-2 py-1.5 text-xs bg-blue-50 hover:bg-blue-100 rounded-md text-blue-700 font-medium"
-            >
-              Officer
-            </button>
-            <button
-              type="button"
-              onClick={() => quickFill('viewer@procureai.demo', 'Viewer@123')}
-              className="px-2 py-1.5 text-xs bg-slate-100 hover:bg-slate-200 rounded-md text-slate-700 font-medium"
-            >
-              Viewer
-            </button>
+        {import.meta.env.DEV ? (
+          <div className="mt-6 pt-5 border-t border-slate-200">
+            <div className="text-xs font-medium text-slate-500 mb-2">Demo Accounts (Synthetic Environment):</div>
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() => quickFill('admin@procureai.demo', 'Admin@123')}
+                className="px-2 py-1.5 text-xs bg-slate-100 hover:bg-slate-200 rounded-md text-slate-700 font-medium"
+              >
+                Admin
+              </button>
+              <button
+                type="button"
+                onClick={() => quickFill('officer@procureai.demo', 'Officer@123')}
+                className="px-2 py-1.5 text-xs bg-blue-50 hover:bg-blue-100 rounded-md text-blue-700 font-medium"
+              >
+                Officer
+              </button>
+              <button
+                type="button"
+                onClick={() => quickFill('viewer@procureai.demo', 'Viewer@123')}
+                className="px-2 py-1.5 text-xs bg-slate-100 hover:bg-slate-200 rounded-md text-slate-700 font-medium"
+              >
+                Viewer
+              </button>
+            </div>
           </div>
-        </div>
+        ) : (
+          <p className="mt-6 pt-5 border-t border-slate-200 text-xs text-slate-500">
+            Demo accounts (synthetic data) use credentials set by the deployment owner. Self-registered accounts are read-only Viewers.
+          </p>
+        )}
       </div>
     </div>
   );

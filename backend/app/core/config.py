@@ -9,9 +9,18 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
-load_dotenv(PROJECT_ROOT / ".env")
+# Never load local .env in production or when explicitly disabled (e.g. isolated tests).
+if os.getenv("APP_ENV", "").strip().lower() != "production" and os.getenv("PROCUREAI_NO_DOTENV", "").strip().lower() not in {"1", "true", "yes"}:
+    load_dotenv(PROJECT_ROOT / ".env")
 
 DEFAULT_DEV_JWT_SECRET = "procureai-dev-secret-change-in-production-9f8e7d6c5b4a"
+
+
+def _env_bool(name: str, default: bool) -> bool:
+    raw = os.getenv(name)
+    if raw is None or raw.strip() == "":
+        return default
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
 
 
 class Settings:
@@ -55,6 +64,9 @@ class Settings:
             for o in os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
             if o.strip()
         ]
+        render_url = os.getenv("RENDER_EXTERNAL_URL", "").strip()
+        if render_url and render_url not in self.cors_origins:
+            self.cors_origins.append(render_url)
 
         # Custom MCP Server
         self.mcp_server_host: str = os.getenv("MCP_SERVER_HOST", "127.0.0.1")
@@ -74,6 +86,20 @@ class Settings:
         )
         self.max_upload_size_mb: int = int(os.getenv("MAX_UPLOAD_SIZE_MB", "10"))
 
+        # Account / access policy
+        is_prod = self.app_env == "production"
+        self.allow_public_registration: bool = _env_bool("ALLOW_PUBLIC_REGISTRATION", True)
+        # Demo accounts are on by default in development, off by default in production.
+        self.allow_demo_users: bool = _env_bool("ALLOW_DEMO_USERS", not is_prod)
+        self.demo_admin_password: str = os.getenv("DEMO_ADMIN_PASSWORD", "")
+        self.demo_officer_password: str = os.getenv("DEMO_OFFICER_PASSWORD", "")
+        self.demo_viewer_password: str = os.getenv("DEMO_VIEWER_PASSWORD", "")
+        self.min_password_length: int = int(os.getenv("MIN_PASSWORD_LENGTH", "8"))
+        self.login_max_failures: int = int(os.getenv("LOGIN_MAX_FAILURES", "5"))
+        self.login_lockout_seconds: int = int(os.getenv("LOGIN_LOCKOUT_SECONDS", "900"))
+        # Separation of duties: a Procurement Officer may not approve a request they created.
+        self.enforce_separation_of_duties: bool = _env_bool("ENFORCE_SEPARATION_OF_DUTIES", is_prod)
+
         self.upload_dir.mkdir(parents=True, exist_ok=True)
         self.reports_dir.mkdir(parents=True, exist_ok=True)
         (PROJECT_ROOT / "data").mkdir(parents=True, exist_ok=True)
@@ -84,6 +110,13 @@ class Settings:
             if self.jwt_secret_key == DEFAULT_DEV_JWT_SECRET or len(self.jwt_secret_key) < 32:
                 raise RuntimeError(
                     "Production startup blocked: JWT_SECRET_KEY must be a non-default secret of >= 32 characters."
+                )
+            if self.allow_demo_users and not (
+                self.demo_admin_password and self.demo_officer_password and self.demo_viewer_password
+            ):
+                raise RuntimeError(
+                    "Production startup blocked: ALLOW_DEMO_USERS=true requires DEMO_ADMIN_PASSWORD, "
+                    "DEMO_OFFICER_PASSWORD and DEMO_VIEWER_PASSWORD to be set (no well-known default passwords)."
                 )
 
 

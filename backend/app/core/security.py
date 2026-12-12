@@ -1,15 +1,12 @@
-"""Authentication, password hashing, hardened pure-Python HS256 JWT utilities, and RBAC dependencies."""
+"""Authentication, password hashing, PyJWT-based token utilities, and RBAC dependencies."""
 
 from __future__ import annotations
 
-import base64
-import hashlib
-import hmac
-import json
 import time
 from typing import Callable
 
 import bcrypt
+import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
@@ -35,21 +32,11 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
 
 
-def _b64url_encode(data: bytes) -> str:
-    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
-
-
-def _b64url_decode(data: str) -> bytes:
-    padding = "=" * (-len(data) % 4)
-    return base64.urlsafe_b64decode(data + padding)
-
-
 def create_access_token(user_id: int, email: str, role: str, expires_in_seconds: int | None = None) -> str:
-    """Create a signed HS256 JWT token with issuer, audience, and expiry claims."""
+    """Create a signed JWT (PyJWT) with issuer, audience, issued-at and expiry claims."""
     settings = get_settings()
     now = int(time.time())
     ttl = expires_in_seconds if expires_in_seconds is not None else settings.jwt_expire_minutes * 60
-    header = {"alg": "HS256", "typ": "JWT"}
     payload = {
         "sub": str(user_id),
         "email": email,
@@ -59,40 +46,24 @@ def create_access_token(user_id: int, email: str, role: str, expires_in_seconds:
         "iat": now,
         "exp": now + ttl,
     }
-    header_b64 = _b64url_encode(json.dumps(header, separators=(",", ":")).encode("utf-8"))
-    payload_b64 = _b64url_encode(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
-    signing_input = f"{header_b64}.{payload_b64}".encode("ascii")
-    signature = hmac.new(settings.jwt_secret_key.encode("utf-8"), signing_input, hashlib.sha256).digest()
-    return f"{header_b64}.{payload_b64}.{_b64url_encode(signature)}"
+    return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
 
 
 def decode_access_token(token: str) -> dict:
-    """Decode and strictly validate an HS256 JWT access token (alg, signature, iss, aud, exp)."""
+    """Decode and strictly validate a JWT (pinned algorithm, signature, iss, aud, exp, sub)."""
     settings = get_settings()
     try:
-        parts = token.split(".")
-        if len(parts) != 3:
-            raise ValueError("Malformed JWT")
-        header_b64, payload_b64, sig_b64 = parts
-        header = json.loads(_b64url_decode(header_b64).decode("utf-8"))
-        if header.get("alg") != settings.jwt_algorithm or header.get("typ") != "JWT":
-            raise ValueError("Disallowed JWT algorithm or type")
-
-        signing_input = f"{header_b64}.{payload_b64}".encode("ascii")
-        expected_sig = hmac.new(settings.jwt_secret_key.encode("utf-8"), signing_input, hashlib.sha256).digest()
-        actual_sig = _b64url_decode(sig_b64)
-        if not hmac.compare_digest(expected_sig, actual_sig):
-            raise ValueError("Invalid JWT signature")
-
-        payload = json.loads(_b64url_decode(payload_b64).decode("utf-8"))
-        if payload.get("iss") != settings.jwt_issuer or payload.get("aud") != settings.jwt_audience:
-            raise ValueError("Invalid JWT issuer or audience")
-        if int(payload.get("exp", 0)) < int(time.time()):
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token has expired")
-        return payload
-    except HTTPException:
-        raise
-    except Exception as exc:
+        return jwt.decode(
+            token,
+            settings.jwt_secret_key,
+            algorithms=[settings.jwt_algorithm],  # pinned: 'none' and algorithm-confusion are rejected
+            audience=settings.jwt_audience,
+            issuer=settings.jwt_issuer,
+            options={"require": ["exp", "iat", "sub", "iss", "aud"]},
+        )
+    except jwt.ExpiredSignatureError as exc:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token has expired") from exc
+    except jwt.PyJWTError as exc:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid authentication token") from exc
 
 
@@ -108,7 +79,10 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
     payload = decode_access_token(credentials.credentials)
-    user_id = int(payload["sub"])
+    try:
+        user_id = int(payload["sub"])
+    except (KeyError, ValueError, TypeError) as exc:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid authentication token") from exc
     user = db.query(User).filter(User.id == user_id, User.is_active.is_(True)).first()
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found or inactive")

@@ -3,7 +3,11 @@
 Base URL: `http://localhost:8000` (OpenAPI Swagger UI available at `/docs`).
 
 ## Authentication
-- `POST /api/auth/register` — Register user (`Admin`, `Procurement Officer`, `Viewer`).
+- `POST /api/auth/register` — Public sign-up. **Always creates a `Viewer`**; any `role` in the body is ignored. Password policy: 8+ chars, a letter and a digit.
+- `POST /api/auth/login` — Returns a JWT. After 5 failed attempts per email+IP the endpoint answers `429` with `Retry-After`.
+- `GET /api/auth/users` — **Admin only.** List accounts.
+- `PATCH /api/auth/users/{id}/role` — **Admin only.** Change a role (audited; the last active Admin cannot be demoted).
+- `PATCH /api/auth/users/{id}/active` — **Admin only.** Enable/disable an account (audited; the last active Admin cannot be disabled).
 - `POST /api/auth/login` — Authenticate and receive Bearer JWT token.
 - `GET /api/auth/me` — Get current authenticated user.
 

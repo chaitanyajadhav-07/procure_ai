@@ -19,3 +19,17 @@ To maintain full technical accuracy for judges and evaluators, ProcureAI explici
 
 5. **Simulated External Actions & Demo Data**:
    - All seeded vendors, quotations, GSTINs, historical records, and `send_purchase_order` dispatches are synthetic demonstration artifacts (`is_demo_data=True`); no external email, ERP call, or real financial transaction occurs.
+
+
+---
+
+## Status after the v1.2 hardening pass
+
+Resolved: Admin self-registration, demo credentials in production, ephemeral state on the recommended Render plan (persistent disk blueprint), hand-rolled JWT, no login throttling, self-approval, tests touching the real dev database, no frontend tests, role dropdown on the sign-up form.
+
+Still open (be upfront with judges):
+- **Real-LLM behaviour is not covered by automated tests.** The TrueForge integration test drives the *real* TrueForge runtime and MCP server with a scripted OpenAI-compatible stub. Follow `docs/LIVE_DEMO_VERIFICATION.md` to record a live run with your model key before presenting.
+- The "sandbox" is a `python -I -S` subprocess (timeouts, no network use by design), not a container/VM.
+- Only SQLite is exercised in tests; PostgreSQL is untested.
+- The Render *free* plan has no disk (use `render.yaml` free plan for throw-away demos, or `render.starter.yaml` for a persistent disk) and 512 MB RAM is shared by Node, MCP and uvicorn.
+- Login throttling is per-process memory; no MFA / email verification.

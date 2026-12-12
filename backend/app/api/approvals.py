@@ -8,6 +8,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, s
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.security import get_current_user, require_roles
 from app.database.session import SessionLocal, get_db
 from app.models.procurement import Approval, Evaluation, PurchaseOrder, PurchaseRequest, Quotation, User, Vendor
@@ -169,6 +170,15 @@ def respond_to_approval(
             detail="Evaluation changed after this approval checkpoint was created. Fresh approval is required.",
         )
 
+    # Separation of duties: the requester cannot approve their own request (Admin override is audited).
+    self_approval = pr.created_by is not None and pr.created_by == current_user.id
+    if self_approval and get_settings().enforce_separation_of_duties:
+        if current_user.role != "Admin":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Separation of duties: you cannot approve or reject a request you created. Ask another approver.",
+            )
+
     reason_text = payload.reason.strip() if payload.reason else "Approved by Procurement Officer"
     has_trueforge_turn = bool(
         approval.trueforge_session_id and approval.trueforge_turn_id and approval.trueforge_tool_call_id
@@ -204,7 +214,11 @@ def respond_to_approval(
         action=f"approval.{payload.decision}",
         entity_type="Approval",
         entity_id=approval.id,
-        details={"request_id": approval.request_id, "reason": reason_text},
+        details={
+            "request_id": approval.request_id,
+            "reason": reason_text,
+            "self_approval_admin_override": bool(self_approval),
+        },
         actor=current_user,
     )
     db.commit()

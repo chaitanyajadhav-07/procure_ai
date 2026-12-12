@@ -12,8 +12,17 @@ from pydantic import BaseModel, Field
 class UserRegister(BaseModel):
     email: str = Field(..., min_length=3, max_length=255)
     full_name: str = Field(..., min_length=2, max_length=255)
-    password: str = Field(..., min_length=6, max_length=128)
-    role: Literal["Admin", "Procurement Officer", "Viewer"] = "Viewer"
+    password: str = Field(..., min_length=1, max_length=128)
+    # NOTE: no `role` field. Public self-registration always creates a Viewer; unknown
+    # keys such as "role" are ignored by Pydantic and can never influence privileges.
+
+
+class UserRoleUpdate(BaseModel):
+    role: Literal["Admin", "Procurement Officer", "Viewer"]
+
+
+class UserActiveUpdate(BaseModel):
+    is_active: bool
 
 
 class UserLogin(BaseModel):

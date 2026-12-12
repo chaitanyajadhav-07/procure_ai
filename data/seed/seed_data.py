@@ -74,20 +74,25 @@ def seed_all() -> dict[str, int]:
     db = SessionLocal()
     try:
         # 1. Users
-        demo_users = [
-            ("admin@procureai.demo", "Aarav Mehta (Admin)", "Admin@123", "Admin"),
-            ("officer@procureai.demo", "Priya Nair (Procurement Officer)", "Officer@123", "Procurement Officer"),
-            ("viewer@procureai.demo", "Rohan Kulkarni (Auditor)", "Viewer@123", "Viewer"),
-        ]
         officer_id = None
-        for email, full_name, password, role in demo_users:
-            u = db.query(User).filter(User.email == email).first()
-            if u is None:
-                u = User(email=email, full_name=full_name, password_hash=hash_password(password), role=role)
-                db.add(u)
-                db.flush()
-            if role == "Procurement Officer":
-                officer_id = u.id
+        if settings.allow_demo_users:
+            demo_users = [
+                ("admin@procureai.demo", "Aarav Mehta (Admin)", settings.demo_admin_password or "Admin@123", "Admin"),
+                ("officer@procureai.demo", "Priya Nair (Procurement Officer)", settings.demo_officer_password or "Officer@123", "Procurement Officer"),
+                ("viewer@procureai.demo", "Rohan Kulkarni (Auditor)", settings.demo_viewer_password or "Viewer@123", "Viewer"),
+            ]
+            for email, full_name, password, role in demo_users:
+                u = db.query(User).filter(User.email == email).first()
+                if u is None:
+                    u = User(email=email, full_name=full_name, password_hash=hash_password(password), role=role)
+                    db.add(u)
+                    db.flush()
+                if role == "Procurement Officer":
+                    officer_id = u.id
+        else:
+            # Production without demo accounts: never create well-known credentials.
+            existing = db.query(User).filter(User.role == "Procurement Officer").first()
+            officer_id = existing.id if existing else None
 
         # 2. Vendors (12 synthetic vendors)
         vendors_spec = [

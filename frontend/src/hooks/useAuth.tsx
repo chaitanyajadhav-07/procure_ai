@@ -7,7 +7,7 @@ interface AuthContextValue {
   token: string | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (email: string, fullName: string, password: string, role: string) => Promise<void>;
+  register: (email: string, fullName: string, password: string) => Promise<void>;
   logout: () => void;
 }
 
@@ -49,12 +49,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(res.data.user);
   };
 
-  const register = async (email: string, fullName: string, password: string, role: string) => {
+  const register = async (email: string, fullName: string, password: string) => {
     const res = await api.post<{ access_token: string; user: User }>('/api/auth/register', {
       email,
       full_name: fullName,
       password,
-      role,
     });
     localStorage.setItem('procureai_token', res.data.access_token);
     localStorage.setItem('procureai_user', JSON.stringify(res.data.user));

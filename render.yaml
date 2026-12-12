@@ -1,3 +1,10 @@
+# Render Blueprint — FREE tier (ephemeral). Use only for throwaway demos.
+#
+# Limits: no persistent disk, so the SQLite DB, uploads and reports are rebuilt on every
+# restart / redeploy (the idempotent seed restores the synthetic data, but any approvals, POs
+# or users created during the session are lost). The free instance also cold-starts and has
+# 512 MB RAM shared by Node (TrueForge), the MCP server and uvicorn.
+# Default Render Blueprint (free tier). For persistent disk (Starter plan), use render.starter.yaml.
 services:
   - type: web
     name: procure-ai
@@ -10,6 +17,22 @@ services:
         value: production
       - key: JWT_SECRET_KEY
         generateValue: true
+      - key: MCP_AUTH_TOKEN
+        generateValue: true
+      - key: ALLOW_DEMO_USERS
+        value: "true"
+      - key: DEMO_ADMIN_PASSWORD
+        generateValue: true
+      - key: DEMO_OFFICER_PASSWORD
+        generateValue: true
+      - key: DEMO_VIEWER_PASSWORD
+        generateValue: true
+      - key: ENFORCE_SEPARATION_OF_DUTIES
+        value: "true"
+      - key: TRUEFORGE_MODEL_PROVIDER
+        value: google-gemini
+      - key: TRUEFORGE_MODEL_API_KEY
+        sync: false
       - key: OUTBOUND_URL_ALLOWED_HOSTS
         value: '["127.0.0.1","localhost"]'
       - key: MCP_SERVER_HOST
