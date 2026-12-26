@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import os
 from functools import lru_cache
 from pathlib import Path
@@ -43,9 +45,22 @@ class Settings:
         self.daytona_api_key: str = os.getenv("DAYTONA_API_KEY", "")
         self.zep_api_key: str = os.getenv("ZEP_API_KEY", "")
 
-        # Backend Server
+        # Backend Server (Render sets PORT; local uses BACKEND_PORT)
         self.backend_host: str = os.getenv("BACKEND_HOST", "0.0.0.0")
-        self.backend_port: int = int(os.getenv("BACKEND_PORT", "8000"))
+        self.backend_port: int = int(os.getenv("PORT") or os.getenv("BACKEND_PORT", "8000"))
+
+        # Multi-Provider LLM Failover Router
+        self.llm_router_targets_json: str = os.getenv("LLM_ROUTER_TARGETS", "")
+        self.gemini_api_keys: str = os.getenv("GEMINI_API_KEYS", "")
+        self.groq_api_keys: str = os.getenv("GROQ_API_KEYS", "")
+        self.openrouter_api_keys: str = os.getenv("OPENROUTER_API_KEYS", "")
+        self.freeai_api_keys: str = os.getenv("FREEAI_API_KEYS", "")
+        self.openai_api_keys: str = os.getenv("OPENAI_API_KEYS", "")
+        self.freeai_model_id: str = os.getenv("FREEAI_MODEL_ID", "cheaperinference/toolcall")
+        self.groq_model_id: str = os.getenv("GROQ_MODEL_ID", "llama-3.3-70b-versatile")
+        self.openrouter_model_id: str = os.getenv("OPENROUTER_MODEL_ID", "openrouter/free")
+        self.gemini_openai_model_id: str = os.getenv("GEMINI_OPENAI_MODEL_ID", "gemini-2.5-flash")
+        self.openai_model_id: str = os.getenv("OPENAI_MODEL_ID", "gpt-4o-mini")
 
         raw_db_url = os.getenv("DATABASE_URL", f"sqlite:///{(PROJECT_ROOT / 'data' / 'procureai.db').as_posix()}")
         if raw_db_url.startswith("sqlite:///./"):
@@ -67,6 +82,16 @@ class Settings:
         render_url = os.getenv("RENDER_EXTERNAL_URL", "").strip()
         if render_url and render_url not in self.cors_origins:
             self.cors_origins.append(render_url)
+        explicit_router_token = os.getenv("LLM_ROUTER_TOKEN", "").strip()
+        self.llm_router_token: str = explicit_router_token or hmac.new(
+            self.jwt_secret_key.encode("utf-8"),
+            b"procureai-llm-router-v1",
+            hashlib.sha256,
+        ).hexdigest()
+        self.llm_router_base_url: str = os.getenv(
+            "LLM_ROUTER_BASE_URL",
+            f"http://127.0.0.1:{self.backend_port}/api/llm/v1",
+        ).rstrip("/")
 
         # Custom MCP Server
         self.mcp_server_host: str = os.getenv("MCP_SERVER_HOST", "127.0.0.1")

@@ -55,6 +55,12 @@ def get_trueforge_client(base_url: str | None = None, token: str | None = None) 
     return TrueForge(base_url=url, token=tok, timeout=600.0)
 
 
+def _sanitize_resource_name(name: str, fallback: str = "procureai-model") -> str:
+    cleaned = "".join(ch if (ch.isalnum() or ch in "-_") else "-" for ch in (name or "").strip().lower())
+    cleaned = "-".join(part for part in cleaned.split("-") if part)
+    return cleaned or fallback
+
+
 def configure_model_provider(
     client: TrueForge,
     *,
@@ -66,7 +72,8 @@ def configure_model_provider(
 ) -> str:
     """Register or update the LLM model provider in TrueForge and return the model FQN (`provider/model`)."""
     props = ModelProperties(context_length=128000, max_output_tokens=8192)
-    model_cfg = ConfiguredModel(model_id=model_id, name=model_name, properties=props)
+    safe_name = _sanitize_resource_name(model_name, "procureai-router" if provider == "router" else "procureai-model")
+    model_cfg = ConfiguredModel(model_id=model_id, name=safe_name, properties=props)
 
     if provider == "google-gemini":
         manifest = GoogleGeminiModelProvider(auth=ModelProviderAuth(api_key=api_key), models=[model_cfg])
@@ -77,7 +84,7 @@ def configure_model_provider(
     elif provider == "anthropic":
         manifest = AnthropicModelProvider(auth=ModelProviderAuth(api_key=api_key), models=[model_cfg])
         provider_name = "anthropic"
-    elif provider == "custom":
+    elif provider in {"custom", "router"}:
         auth = ModelProviderAuth(api_key=api_key) if api_key else None
         manifest = CustomModelProvider(
             name="custom",
@@ -90,7 +97,7 @@ def configure_model_provider(
         raise ValueError(f"Unsupported TrueForge model provider: {provider}")
 
     client.settings.model_providers.create_or_update(manifest=manifest)
-    return f"{provider_name}/{model_name}"
+    return f"{provider_name}/{safe_name}"
 
 
 def register_procureai_mcp(

@@ -16,6 +16,7 @@ from app.database.session import SessionLocal, get_db
 from app.models.procurement import AgentRun, User
 from app.schemas.procurement import AgentRunOut, TrueForgeProviderConfigIn
 from app.services.audit import record_audit_log
+from app.services.llm_router import get_llm_router
 from app.services.trueforge_service import check_trueforge_readiness, sync_trueforge_configuration
 
 router = APIRouter(tags=["Agent Monitor & TrueForge Settings"])
@@ -108,6 +109,7 @@ def get_trueforge_settings(_user: User = Depends(get_current_user)):
         "default_provider": settings.trueforge_model_provider,
         "default_model_id": settings.trueforge_model_id,
         "default_model_name": settings.trueforge_model_name,
+        "llm_router": get_llm_router().get_status(),
     }
 
 
@@ -131,6 +133,9 @@ def update_trueforge_settings(
     if payload.custom_base_url:
         settings.trueforge_custom_base_url = payload.custom_base_url
 
+    if payload.provider == "router" and payload.router_targets:
+        get_llm_router().configure_targets([t.model_dump() for t in payload.router_targets], settings)
+
     try:
         synced = sync_trueforge_configuration(
             provider=payload.provider,
@@ -147,7 +152,12 @@ def update_trueforge_settings(
         action="settings.trueforge_sync",
         entity_type="Settings",
         entity_id="trueforge",
-        details={"provider": payload.provider, "model_id": payload.model_id, "mcp_server": settings.mcp_server_name},
+        details={
+            "provider": payload.provider,
+            "model_id": payload.model_id,
+            "mcp_server": settings.mcp_server_name,
+            "router_targets": len(get_llm_router().list_targets()) if payload.provider == "router" else 0,
+        },
         actor=current_user,
     )
     db.commit()

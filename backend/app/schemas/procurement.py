@@ -339,11 +339,20 @@ class AgentRunOut(BaseModel):
 
 
 # --- Settings ---
-class TrueForgeProviderConfigIn(BaseModel):
-    provider: Literal["google-gemini", "openai", "anthropic", "custom"]
+class LlmRouterTargetIn(BaseModel):
+    provider: Literal["google-gemini", "groq", "openrouter", "freeai", "openai", "custom"]
     api_key: str = ""
-    model_id: str
-    model_name: str
+    base_url: str = ""
+    model: str = ""
+    label: str = ""
+
+
+class TrueForgeProviderConfigIn(BaseModel):
+    provider: Literal["google-gemini", "openai", "anthropic", "custom", "router"]
+    api_key: str = ""
+    model_id: str = "procureai-router"
+    model_name: str = "procureai-router"
     custom_base_url: str = ""
     daytona_api_key: str = ""
     zep_api_key: str = ""
+    router_targets: list[LlmRouterTargetIn] = Field(default_factory=list)

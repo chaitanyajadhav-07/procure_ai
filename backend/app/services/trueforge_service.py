@@ -30,6 +30,7 @@ from app.core.config import get_settings
 from app.database.session import SessionLocal
 from app.models.procurement import AgentRun, Approval, Evaluation, PurchaseOrder, PurchaseRequest, Quotation, User
 from app.services.audit import record_audit_log
+from app.services.llm_router import get_llm_router
 
 
 def _utc_iso() -> str:
@@ -88,8 +89,21 @@ def sync_trueforge_configuration(
     m_name = model_name or settings.trueforge_model_name
     c_url = custom_base_url if custom_base_url is not None else settings.trueforge_custom_base_url
 
+    router = get_llm_router()
+    if prov == "router" or (provider is None and router.has_multi_target_env(settings)):
+        if not router.list_targets():
+            raise RuntimeError(
+                "LLM Failover Router selected, but no targets/keys are configured. "
+                "Add at least one provider target in Settings or environment variables."
+            )
+        prov = "router"
+        c_url = settings.llm_router_base_url
+        key = settings.llm_router_token
+        m_id = "procureai-router"
+        m_name = "procureai-router"
+
     model_fqn = None
-    if key or (prov == "custom" and c_url):
+    if key or (prov in {"custom", "router"} and c_url):
         model_fqn = configure_model_provider(
             client,
             provider=prov,

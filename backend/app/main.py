@@ -18,7 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api import agents, approvals, auth, evaluations, quotations, requests, vendors
+from app.api import agents, approvals, auth, evaluations, llm_router, quotations, requests, vendors
 from app.core.config import get_settings
 from app.database.session import init_db
 
@@ -61,6 +61,7 @@ def create_app() -> FastAPI:
     app.include_router(evaluations.router)
     app.include_router(approvals.router)
     app.include_router(agents.router)
+    app.include_router(llm_router.router)
 
     @app.get("/healthz", tags=["Health"])
     def healthz():

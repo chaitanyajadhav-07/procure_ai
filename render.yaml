@@ -33,6 +33,14 @@ services:
         value: google-gemini
       - key: TRUEFORGE_MODEL_API_KEY
         sync: false
+      - key: GEMINI_API_KEYS
+        value: ""
+      - key: GROQ_API_KEYS
+        value: ""
+      - key: OPENROUTER_API_KEYS
+        value: ""
+      - key: FREEAI_API_KEYS
+        value: ""
       - key: OUTBOUND_URL_ALLOWED_HOSTS
         value: '["127.0.0.1","localhost"]'
       - key: MCP_SERVER_HOST
